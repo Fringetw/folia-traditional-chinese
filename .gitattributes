@@ -1,0 +1,6 @@
+# Release ZIPs contain the exact working-tree bytes on Windows and Linux.
+mods/**/*.mjs text eol=lf
+mods/**/*.md text eol=lf
+mods/**/*.json text eol=lf
+mods/**/LICENSE* text eol=lf
+mods/**/*.png binary

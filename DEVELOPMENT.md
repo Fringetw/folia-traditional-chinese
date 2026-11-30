@@ -8,7 +8,7 @@
 
 ```bash
 npm ci
-git clone --depth 1 --branch v0.7.25 https://github.com/chthollyphile/folia-major.git .test-host/folia-major
+git clone --depth 1 --branch v0.8.2 https://github.com/chthollyphile/folia-major.git .test-host/folia-major
 ```
 
 測試主機預設位於 `.test-host/folia-major`。也可以使用既有 Folia checkout，將 `FOLIA_SOURCE_ROOT` 設成它的根目錄：
@@ -26,7 +26,7 @@ npm run check
 npm test
 ```
 
-`check` 使用 Folia 自己的模組檢查工具。`test` 使用真正的 Folia DTO、重建流程與 ZIP 安裝器；目前為 224 項測試。
+`check` 使用 Folia 自己的模組檢查工具。`test` 使用真正的 Folia DTO、重建流程與 ZIP 安裝器。
 
 測試啟動器會透過子程序的 `NODE_PATH`，讓外部 Folia checkout 的 CommonJS 安裝器讀到本儲存庫已安裝的 fflate。它只讀取宿主原始碼，不修改宿主 checkout。
 
@@ -36,9 +36,9 @@ npm test
 npm run build
 ```
 
-1.1.6 的輸出為：
+1.1.7 的輸出為：
 
-- `dist/opencc-traditional-lyrics-1.1.6.zip`
+- `dist/opencc-traditional-lyrics-1.1.7.zip`
 - `dist/SHA256SUMS.txt`
 
 打包來源只有 `mods/opencc-traditional-lyrics/`。預覽圖、完整轉換引擎及第三方授權會包含在 ZIP；原始碼倉庫的 `docs/`、測試、腳本和開發依賴不會包含在 ZIP。
@@ -51,10 +51,10 @@ npm run build
 
 `.github/workflows/ci.yml` 在 push、pull request 或手動啟動時執行：
 
-1. 分別取 Folia v0.7.22、v0.7.23、v0.7.25。
+1. 分別取 Folia v0.7.22、v0.7.23、v0.7.25、v0.8.0、v0.8.1、v0.8.2。
 2. 使用鎖定檔執行 `npm ci`。
-3. 執行模組檢查與 224 項測試。
-4. 兩個版本都成功後，建置 ZIP 與 SHA-256 校驗檔，提供為 workflow artifact。
+3. 執行模組檢查與完整單元測試。
+4. 所有版本成功後，建置 ZIP 與 SHA-256 校驗檔，提供為 workflow artifact。
 
 此流程只做檢查、測試和打包；不自動建立 Release、不傳送 issue 留言，也不簽章。完整 GitHub Actions 雲端流程需在檔案上傳後由 GitHub 實際執行確認。
 
@@ -107,23 +107,17 @@ npm run test:browser
 npm run package:source
 ```
 
-產生 `dist/folia-traditional-chinese-1.1.6-update.zip`，與可安裝的 `opencc-traditional-lyrics-1.1.6.zip` 分開。保留 `.github/` 與 `.gitignore`，排除 Git 資料、node_modules、測試主機、測試輸出與安裝產物。解壓後將 folia-traditional-chinese/ 內的內容放到儲存庫根目錄。
+產生 `dist/folia-traditional-chinese-1.1.7-update.zip`，與可安裝的 `opencc-traditional-lyrics-1.1.7.zip` 分開。保留 `.github/` 與 `.gitignore`，排除 Git 資料、node_modules、測試主機、測試輸出與安裝產物。解壓後將 folia-traditional-chinese/ 內的內容放到儲存庫根目錄。
 
-## 覆蓋安裝與新診斷模組載入
+## 從舊版 ZIP 驗證覆蓋更新
 
-```bash
-node scripts/verifyUpgrade.mjs /path/to/folia /path/to/this-project /path/to/old.zip /path/to/new.zip /path/to/report.json
+先執行 `npm run build`，再以目前設定的 `FOLIA_SOURCE_ROOT` 與先前發行的 1.1.6 ZIP 執行：
+
+```powershell
+$env:NODE_PATH = (Resolve-Path node_modules).Path
+node scripts/verifyUpgrade.mjs C:\Downloads\opencc-traditional-lyrics-1.1.6.zip
 ```
 
-使用宿主官方 ZIP 安裝器、內容摘要與原生 ESM 載入，檢查舊版覆蓋、新的診斷依賴載入、設定保留與停用清理。來源服務是離線 fixture，不能當 Windows 實播結果。
+Bash 可使用 `NODE_PATH="$PWD/node_modules" node scripts/verifyUpgrade.mjs /path/to/opencc-traditional-lyrics-1.1.6.zip`。外部宿主 checkout 可透過這個路徑解析本專案的 fflate。
 
-
-## 從已交付 ZIP 驗證覆蓋更新
-
-`verifyUpgrade.mjs` 使用官方安裝器、內容摘要與原生 ESM 載入，需傳入先前實際交付的 1.1.5 安裝 ZIP：
-
-```bash
-NODE_PATH="$PWD/node_modules" node scripts/verifyUpgrade.mjs /absolute/path/opencc-traditional-lyrics-1.1.5.zip
-```
-
-沿用前述 `FOLIA_SOURCE_ROOT` 指向驗證用宿主。先執行 `npm run build` 產生本版 ZIP。這項為隔離的 API fixture，不能當作 Windows GUI 或真實音源實播。
+此測試在暫存設定檔使用宿主的 ZIP 安裝器、內容摘要與原生 ESM 載入，驗證覆蓋、設定保留和停用清理。它使用離線 API 測試資料。Windows 桌面播放另外記錄於[本版驗證紀錄](docs/validation-1.1.7.md)。
