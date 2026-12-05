@@ -22,7 +22,7 @@ export default function activate(folium) {
     }
     const section = folium.registries.settingsSections.register({
         id: 'conversion',
-        label: label('OpenCC 繁體字幕 v1.1.6', 'OpenCC 繁体字幕 v1.1.6', 'OpenCC Traditional Lyrics v1.1.6'),
+        label: label('OpenCC 繁體字幕 v1.1.7', 'OpenCC 繁体字幕 v1.1.7', 'OpenCC Traditional Lyrics v1.1.7'),
         settings: [
             { key: 'enabled', type: 'boolean', defaultValue: true,
                 label: label('啟用簡轉繁', '启用简转繁', 'Enable conversion') },
@@ -60,7 +60,7 @@ export default function activate(folium) {
         ],
     });
     // Warm the dictionary before the first synchronous hook, not on its timing budget.
-    getConverter(section.settings.get().target);
+    let convert = getConverter(section.settings.get().target);
     const refresh = () => {
         try {
             folium.lyrics.refresh();
@@ -74,10 +74,10 @@ export default function activate(folium) {
     const sourceCommands = [];
     const canSearch = typeof folium.omni?.searchSongs === 'function';
     const offTransform = folium.events.on('lyrics.transform', (event) => {
-        event.lines = transformLines(selector.transform(event.song, event.lines), section.settings.get());
+        event.lines = transformLines(selector.transform(event.song, event.lines), section.settings.get(), convert);
     }, { priority: 'low' });
     const offSettings = section.settings.onChange(() => {
-        getConverter(section.settings.get().target);
+        convert = getConverter(section.settings.get().target);
         selector.settingsChanged();
         refresh();
     });

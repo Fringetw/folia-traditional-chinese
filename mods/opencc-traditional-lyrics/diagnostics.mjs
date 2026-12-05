@@ -1,5 +1,5 @@
 // Bounded, in-memory diagnostics. Only explicit public metadata is recorded; never raw API bodies or lyrics.
-export const MOD_VERSION = '1.1.6';
+export const MOD_VERSION = '1.1.7';
 export const REASONS = Object.freeze({
     timeout: '單次請求逾時', deadline: '已達整輪搜尋時間上限', network: '連線失敗或來源未回應',
     auth: '來源需要登入或登入已過期', restricted: '來源受地區或會員資格限制',
@@ -19,7 +19,7 @@ const STATUS = { idle: '尚未搜尋', searching: '搜尋中（報告尚未完�
 const STAGES = { search: '搜尋歌曲', lyrics: '讀取字幕', 'candidate-match': '歌曲比對', 'lyric-quality': '字幕品質',
     selection: '套用結果', 'selection-retained': '保留既有選擇', deadline: '整輪逾時', finished: '搜尋結束', 'search-error': '搜尋錯誤' };
 const DECISIONS = { 'identity-unconfirmed': REASONS['identity-unconfirmed'], 'metadata-eligible': '可讀取字幕以進一步核對',
-    'source-mismatch': '回覆來源不符', 'candidate-limit': '本來源候選數量已達上限', duplicate: '同一候選已檢查，略過重複讀取',
+    'source-mismatch': '回覆來源不符', 'candidate-limit': '本來源候選數量已達上限', 'best-found': '已取得滿分字幕', duplicate: '同一候選已檢查，略過重複讀取',
     'empty-original-needs-exact-identity': '原詞空白，歌曲身分證據不足，不能替換整份字幕',
     'outside-playback-duration': '字幕超出播放歌曲的有效時間', 'complete-original': '原字幕中文已完整',
     'original-sequence-mismatch': '完整原詞內容或順序不一致', 'alignment-insufficient': '原詞與時間軸的對應證據不足',
@@ -93,8 +93,13 @@ export function finishReport(report, status, reason) {
     record(report, 'finished', { status, ...(reason ? { reason } : {}) });
 }
 
+const taipeiTime = new Intl.DateTimeFormat('zh-TW', {
+    timeZone: 'Asia/Taipei', hour12: false, year: 'numeric', month: 'numeric', day: 'numeric',
+    hour: 'numeric', minute: 'numeric', second: 'numeric',
+});
+const time = value => value ? taipeiTime.format(new Date(value)) : '尚無紀錄';
+
 export function formatReport(report) {
-    const time = value => value ? new Date(value).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) : '尚無紀錄';
     const text = [`OpenCC v${MOD_VERSION} 完整診斷報告`, `產生時間：${time(report.generatedAt)}（臺灣時間；JSON 保留 UTC 時戳）`,
         `Folia：${report.host?.folia ?? '介面未提供版本'}；狀態：${STATUS[report.status] ?? report.status}`,
         `歌曲：${report.song?.title || '目前沒有歌曲'} / ${report.song?.artist || '未知歌手'}`,

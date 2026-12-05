@@ -8,8 +8,13 @@ const HAN = /\p{Script=Han}/u;
 
 export function getConverter(target = 'tw') {
     const mode = target === 't' ? 't' : 'tw';
-    if (!converters.has(mode)) converters.set(mode, Converter({ from: 'cn', to: mode }));
-    return converters.get(mode);
+    let convert = converters.get(mode)?.deref();
+    if (!convert) {
+        convert = Converter({ from: 'cn', to: mode });
+        // An old fingerprint stays in the browser's ESM cache after reloading the mod.
+        converters.set(mode, new WeakRef(convert));
+    }
+    return convert;
 }
 
 function mayConvert(text, protectJapanese) {
@@ -62,13 +67,16 @@ function timedSpans(spans, source, target, convert) {
     }));
 }
 
+function permitsChineseTranslation(language) {
+    return !language || (/^(zh|cmn|yue)(?:-|$)/i.test(language) && !/(?:^|-)Latn(?:-|$)/i.test(language));
+}
+
 function alternateTexts(alternates, convert, options) {
     if (!Array.isArray(alternates)) return alternates;
     return changedArray(alternates, alternates.map((alternate) => {
         // Romanizations and explicitly non-Chinese translations are not Chinese subtitles.
         if (alternate.role !== 'translation'
-            || (alternate.language && !/^(zh|cmn|yue)(?:-|$)/i.test(alternate.language))
-            || /(?:^|-)Latn(?:-|$)/i.test(alternate.language ?? '')
+            || !permitsChineseTranslation(alternate.language)
             || !mayConvert(alternate.text, options.protectJapanese !== false)) return alternate;
         const text = convert(alternate.text);
         const syllables = timedSpans(alternate.syllables, alternate.text, text, convert);
@@ -107,8 +115,13 @@ function rewriteVocal(vocal, textKey, convert, options) {
     }
     if (options.convertTranslation !== false) {
         if (mayConvert(vocal.translation, options.protectJapanese !== false)) {
-            const translation = convert(vocal.translation);
-            if (translation !== vocal.translation) patch.translation = translation;
+            // Folia stores the primary translation's language on its matching alternate.
+            const labelled = vocal.alternateTexts?.find(alternate => alternate.role === 'translation'
+                && alternate.text === vocal.translation && alternate.language);
+            if (permitsChineseTranslation(labelled?.language)) {
+                const translation = convert(vocal.translation);
+                if (translation !== vocal.translation) patch.translation = translation;
+            }
         }
         const alternates = alternateTexts(vocal.alternateTexts, convert, options);
         if (alternates !== vocal.alternateTexts) patch.alternateTexts = alternates;
@@ -116,9 +129,9 @@ function rewriteVocal(vocal, textKey, convert, options) {
     return Object.keys(patch).length ? { ...vocal, ...patch } : vocal;
 }
 
-export function transformLines(lines, options = {}) {
+export function transformLines(lines, options = {}, convert) {
     if (options.enabled === false || !Array.isArray(lines) || lines.length === 0) return lines;
-    const convert = getConverter(options.target);
+    convert ??= getConverter(options.target);
     return changedArray(lines, lines.map((line) => {
         let next = rewriteVocal(line, 'fullText', convert, options);
         if (Array.isArray(line.backgroundVocals)) {
