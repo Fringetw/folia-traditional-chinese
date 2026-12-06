@@ -1,0 +1,123 @@
+{
+  "platform": "win32-x64",
+  "node": "v26.13.0",
+  "vitest": "4.1.12",
+  "package": {
+    "filename": "opencc-traditional-lyrics-1.1.7.zip",
+    "sha256": "c61b5754e87f2c60d531c03e6651040d07c7f7f608accd9e5edebdceb7febdd4",
+    "bytes": 1202553,
+    "installedArchiveEntriesComparedToSource": 16
+  },
+  "beforeFix": {
+    "plugin": "1.1.6",
+    "zipSha256": "303c6a5f1fac92fa4783dc8c6a6627532cbfd039ee764e0dd65b3938417c5457",
+    "checkerExitCode": 1,
+    "problem": "problem: mod.json asks for Folia \">=0.7.22 <0.8.0\" and this checkout is 0.8.2: the app would not run the mod"
+  },
+  "checksAndVitest": [
+    {
+      "version": "0.7.22",
+      "commit": "1f6d0f468f5bc81b23a8b40ad7ca96ccd4b1ecbe",
+      "checker": "passed",
+      "testsPassed": 229,
+      "testsTotal": 229
+    },
+    {
+      "version": "0.7.23",
+      "commit": "c0742c0721020a1cbd603d8fbdc76e5c39131b27",
+      "checker": "passed",
+      "testsPassed": 229,
+      "testsTotal": 229
+    },
+    {
+      "version": "0.7.25",
+      "commit": "20c3ecd09a518e9c8d2d53c331c54a548bf9eebf",
+      "checker": "passed",
+      "testsPassed": 229,
+      "testsTotal": 229
+    },
+    {
+      "version": "0.8.0",
+      "commit": "3b91924f1e2da7b7f8f9cf1e0cd0b25d4a789e6d",
+      "checker": "passed",
+      "testsPassed": 229,
+      "testsTotal": 229
+    },
+    {
+      "version": "0.8.1",
+      "commit": "9a14c7fcab1ea893e32286345e06a4d578a7f018",
+      "checker": "passed",
+      "testsPassed": 229,
+      "testsTotal": 229
+    },
+    {
+      "version": "0.8.2",
+      "commit": "2ac1f6262d2f9f342217ea7a0b3df5bf63c9f72b",
+      "checker": "passed",
+      "testsPassed": 229,
+      "testsTotal": 229
+    }
+  ],
+  "upgradeFixtures": {
+    "scope": "Official ZIP installer and host range checker with native ESM and an offline API fixture. See individual reports.",
+    "runs": [
+      {
+        "host": "0.7.22",
+        "checksPassed": 15,
+        "previousHostCompatible": true
+      },
+      {
+        "host": "0.8.1",
+        "checksPassed": 15,
+        "previousHostCompatible": false
+      },
+      {
+        "host": "0.8.2",
+        "checksPassed": 15,
+        "previousHostCompatible": false
+      }
+    ]
+  },
+  "repeatedWindowsInstallerTest": {
+    "host": "0.7.25",
+    "successfulBackToBackInstallAndReplaceRuns": 8
+  },
+  "browserFixtures": [
+    {
+      "host": "0.8.1",
+      "plugin": "1.1.7",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.12 Safari/537.36",
+      "scope": "Real Folia client API, host events, setter and renderers; synthetic provider replies. No live audio or private accounts.",
+      "renderers": [
+        "Partita",
+        "Sonnet",
+        "Diorama"
+      ],
+      "startedAt": "2026-11-30T16:16:44.966Z",
+      "elapsedMs": 65830,
+      "checksPassed": 38,
+      "pageErrors": 0,
+      "consoleErrors": 0,
+      "failedRequests": 0,
+      "blockedRequests": 0
+    },
+    {
+      "host": "0.8.2",
+      "plugin": "1.1.7",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.12 Safari/537.36",
+      "scope": "Real Folia client API, host events, setter and renderers; synthetic provider replies. No live audio or private accounts.",
+      "renderers": [
+        "Partita",
+        "Sonnet",
+        "Diorama"
+      ],
+      "startedAt": "2026-12-05T18:08:22.778Z",
+      "elapsedMs": 72210,
+      "checksPassed": 38,
+      "pageErrors": 0,
+      "consoleErrors": 0,
+      "failedRequests": 0,
+      "blockedRequests": 0
+    }
+  ]
+}

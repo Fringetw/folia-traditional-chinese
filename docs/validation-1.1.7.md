@@ -27,11 +27,23 @@
 
 相同 selector、每首 120 行的合成負載，在處理 8 首與 200 首後分別量得約 47482 KiB、47541 KiB，與歌曲暫存上限 8 首一致。以上數值會隨引擎與負載變動。
 
+## 自動測試與安裝驗證
+
+| 環境 | 結果 |
+| --- | --- |
+| Windows，Node v26.13.0、Vitest 4.1.12 | 在 0.7.22、0.7.23、0.7.25、0.8.0、0.8.1、0.8.2 各跑官方模組檢查器與完整套件。六版各 229/229 通過。 |
+| Chromium 153，Folia 0.8.1、0.8.2 | Partita、Sonnet、Diorama 的字幕、動畫與還原等 38/38 項在兩版均通過。宿主 API 與渲染器使用上游實作，來源回覆為合成資料。 |
+| 1.1.6 ZIP 覆蓋至 1.1.7 | 在 0.7.22、0.8.1、0.8.2 的官方 ZIP 安裝器各通過 15/15 項，包括逐檔內容、模組摘要、原生 ESM 載入、設定保留及停用清理。API 使用離線替身。 |
+| GitHub Actions，Ubuntu、Node 24 | 六版檢查與打包通過。下載 Linux 建置的安裝包後，SHA-256 與 Windows 本機建置相同。 |
+
+[測試摘要](validation/tests-1.1.7.json) · [0.8.2 覆蓋安裝紀錄](validation/upgrade-1.1.6-to-1.1.7-folia-0.8.2.json) · [跨平台建置](https://github.com/Fringetw/folia-traditional-chinese/actions/runs/46460270029)
+
 ## Windows 桌面實測
 
 - 已在使用者安裝的 Folia 0.8.0 看到 1.1.6 的命令註冊，並核對實際安裝版本與覆寫狀態。
 - 已下載官方 Folia 0.8.1 Windows 安裝檔，核對 SHA-256 為 `a9ac88b4d898115c26110630801ff9c4b8e25b79707b5de6ec53e22dd67eff52`，解出正式程式、以獨立設定檔啟動，並看到 0.8.1 的版本及首次設定畫面。原有 Folia 安裝目錄保留。[官方發行](https://github.com/chthollyphile/folia-major/releases/tag/v0.8.1)
-- **未完成** 1.1.7 在桌面 GUI 的安裝啟用、本機 WAV/LRC 播放、原曲實播及私人音源驗證。新設定檔預設關閉社群模組，驗證過程遇到 Windows 防火牆提示；已請使用者處理權限。12 月 1 日再次嘗試時，Windows 桌面已鎖定。0.8.2 的驗證使用正式版原始碼。[0.8.2 發行](https://github.com/chthollyphile/folia-major/releases/tag/v0.8.2)
+- **未啟用插件的實播對照已完成。** 12 月 6 日，以 0.8.1 的「本地 → 匯入資料夾」載入 90 秒的 PCM WAV 與同名 LRC，選取播放。播放器顯示總長 01:30，經過時間從 00:00 推進至 00:05、00:14，畫面顯示「听见风」及下一句「我们穿过这座桥」。確認了桌面播放進度及字幕顯示，未量測喇叭輸出。
+- **未完成** 1.1.7 在桌面 GUI 的安裝啟用、啟用後的繁體歌詞實播、使用者原曲及私人音源驗證。隔離設定檔的「社群模組」仍關閉，需要使用者確認權限。0.8.2 的驗證使用正式版原始碼及 Chromium。[0.8.2 發行](https://github.com/chthollyphile/folia-major/releases/tag/v0.8.2)
 
 ## 交付包
 

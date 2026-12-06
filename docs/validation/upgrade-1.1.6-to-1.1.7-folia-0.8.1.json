@@ -1,0 +1,72 @@
+{
+  "hostVersion": "0.8.1",
+  "fromVersion": "1.1.6",
+  "toVersion": "1.1.7",
+  "checks": [
+    {
+      "name": "official installer accepts the previous ZIP",
+      "passed": true
+    },
+    {
+      "name": "previous ZIP contains the same mod ID at an older release",
+      "passed": true
+    },
+    {
+      "name": "previous native entry reports the installed version",
+      "passed": true
+    },
+    {
+      "name": "previous release matches its recorded acoustic result",
+      "passed": true
+    },
+    {
+      "name": "official installer upgrades the same mod ID with the current ZIP",
+      "passed": true
+    },
+    {
+      "name": "current package is eligible on this host",
+      "passed": true
+    },
+    {
+      "name": "official content digest and entry URL fingerprint change",
+      "passed": true
+    },
+    {
+      "name": "every installed file equals the tested delivered archive",
+      "passed": true
+    },
+    {
+      "name": "disk replacement does not silently mutate an already active module",
+      "passed": true
+    },
+    {
+      "name": "old activation releases every registration",
+      "passed": true
+    },
+    {
+      "name": "new activation and diagnostic dependency report the current version",
+      "passed": true
+    },
+    {
+      "name": "actual new installed matcher accepts exact reported metadata",
+      "passed": true
+    },
+    {
+      "name": "diagnostic commands remain available",
+      "passed": true
+    },
+    {
+      "name": "saved module settings remain intact",
+      "passed": true
+    },
+    {
+      "name": "new activation releases every registration",
+      "passed": true
+    }
+  ],
+  "completed": true,
+  "previousZipSha256": "303c6a5f1fac92fa4783dc8c6a6627532cbfd039ee764e0dd65b3938417c5457",
+  "currentZipSha256": "c61b5754e87f2c60d531c03e6651040d07c7f7f608accd9e5edebdceb7febdd4",
+  "scope": "Actual ZIPs, official installer, manifest range and digest. Native ESM activation uses an offline API fixture independently of host eligibility. No GUI or live playback.",
+  "previousHostCompatible": false
+}
