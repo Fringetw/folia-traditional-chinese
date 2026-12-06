@@ -66,11 +66,15 @@ export function mountDiagnostics(selector) {
         let visibility;
         const render = () => {
             if (ended) return;
-            const at = output.scrollTop; const from = output.selectionStart; const to = output.selectionEnd;
-            output.value = selector.reportText();
             const visible = ctx?.settings?.get?.().reportVisible !== false;
             output.hidden = !visible;
             if (visibility) visibility.textContent = visible ? w('收合報告', '收起报告', 'Collapse report') : w('顯示報告', '显示报告', 'Show report');
+            if (!visible) {
+                if (output.value) output.value = '';
+                return;
+            }
+            const at = output.scrollTop; const from = output.selectionStart; const to = output.selectionEnd;
+            output.value = selector.reportText();
             output.scrollTop = at;
             if (doc.activeElement === output || container.getRootNode()?.activeElement === output) output.setSelectionRange(from, to);
         };

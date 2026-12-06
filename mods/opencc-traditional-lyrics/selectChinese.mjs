@@ -66,13 +66,21 @@ export function createChineseSelector(folium, getSettings, refresh, canonicalize
         }
     }
 
+    function setFocus(key) {
+        if (focus === key) return;
+        const previous = entries.get(focus);
+        if (previous) previous.revision++;
+        cancel();
+        focus = key;
+    }
+
     function getEntry(song, base) {
         const key = songKey(song);
         if (!key) return null;
         let entry = entries.get(key);
         if (!entry) {
             entry = { key, song, base: base ?? [], baseKey: lyricsKey(base ?? []), choice: null,
-                revision: 0, completed: 0, manualOriginal: false, knownComplete: false, forceSearch: false, status: 'idle', failures: 0, reasons: {} };
+                revision: 0, completed: 0, manualOriginal: false, knownComplete: false, status: 'idle', failures: 0, reasons: {} };
             entries.set(key, entry);
         }
         entry.song = song; // A fresh ref may replace an expired one for the same portable identity.
@@ -110,7 +118,7 @@ export function createChineseSelector(folium, getSettings, refresh, canonicalize
 
     function wanted(entry) {
         const settings = getSettings();
-        return available && !stopped && !entry.manualOriginal && (!entry.knownComplete || entry.forceSearch) && (settings.autoSelectChinese !== false
+        return available && !stopped && !entry.manualOriginal && (settings.autoSelectChinese !== false
             || (settings.fallbackOnFailure !== false && !analyzeLyrics(entry.base, durationOf(entry.song), canonicalize).usable));
     }
 
@@ -174,6 +182,7 @@ export function createChineseSelector(folium, getSettings, refresh, canonicalize
     function updateChoice(job) {
         if (!isCurrent(job)) return;
         const choice = chooseLyrics(job.entry.base, job.candidates, job.duration, canonicalize);
+        job.metrics = choice.metrics;
         job.report.decisions = choice.decisions;
         // An explicit retry must not replace a good cached answer with a partial first response.
         if (job.entry.choice?.changed && choice.metrics.score <= job.entry.choice.metrics.score + 1) {
@@ -197,15 +206,14 @@ export function createChineseSelector(folium, getSettings, refresh, canonicalize
         if (entry.completed && Date.now() - entry.completed < limits.cacheMs) return;
         const baseline = analyzeLyrics(entry.base, durationOf(entry.song), canonicalize);
         entry.knownComplete = baseline.usable && baseline.coverage === 1 && baseline.quality >= 0.95;
-        if (!wanted(entry)) {
-            if (entry.knownComplete) {
-                entry.completed = Date.now();
-                entry.reasons = { complete: 1 };
-                entry.failures = 0;
-                entry.report = beginReport(entry.song, durationOf(entry.song), getSettings(), baseline, folium.host, limits, 'original-complete');
-                finishReport(entry.report, 'complete');
-                notifyReport();
-            }
+        if (!wanted(entry)) return;
+        if (entry.knownComplete && !announce) {
+            entry.completed = Date.now();
+            entry.reasons = { complete: 1 };
+            entry.failures = 0;
+            entry.report = beginReport(entry.song, durationOf(entry.song), getSettings(), baseline, folium.host, limits, 'original-complete');
+            finishReport(entry.report, 'complete');
+            notifyReport();
             return;
         }
         cancel();
@@ -233,13 +241,14 @@ export function createChineseSelector(folium, getSettings, refresh, canonicalize
             const perSource = getSettings().searchDepth === 'deep' ? 4 : 2;
             const seen = new Set();
             let cursor = 0;
+            const bestFound = () => !announce && job.metrics?.score === 100;
             const worker = async () => {
-                while (isCurrent(job) && cursor < providers.length) {
+                while (isCurrent(job) && !bestFound() && cursor < providers.length) {
                     const provider = providers[cursor++];
                     let attempted = 0;
                     let blocked = false;
                     for (const query of queries) {
-                        if (!isCurrent(job) || attempted >= perSource || blocked) break;
+                        if (!isCurrent(job) || bestFound() || attempted >= perSource || blocked) break;
                         try {
                             const context = { provider: safeText(provider.providerId, 80), query: safeText(query, 200) };
                             const page = await request(job, { stage: 'search', ...context }, (signal) => folium.omni.searchSongs(query, {
@@ -268,6 +277,10 @@ export function createChineseSelector(folium, getSettings, refresh, canonicalize
                             if (!matches.length) note(entry, page?.items?.length ? 'identity-unconfirmed' : 'no-match', false);
                             for (const item of matches) {
                                 if (!isCurrent(job)) return;
+                                if (bestFound()) {
+                                    if (item.event) { item.event.outcome = 'skipped'; item.event.reason = 'best-found'; }
+                                    continue;
+                                }
                                 const identity = songKey(item.song);
                                 if (seen.has(identity)) { if (item.event) { item.event.outcome = 'skipped'; item.event.reason = 'duplicate'; } continue; }
                                 seen.add(identity);
@@ -312,7 +325,7 @@ export function createChineseSelector(folium, getSettings, refresh, canonicalize
                             note(entry, errorReason(error));
                             if (['rate-limited', 'not-signed-in', 'session-expired', 'account-changed', 'region-restricted'].includes(error?.code)) blocked = true;
                         }
-                        if (entry.choice?.metrics.coverage === 1 && entry.choice.metrics.quality >= 0.95) break;
+                        if (job.metrics?.coverage === 1 && job.metrics.quality >= 0.95) break;
                     }
                 }
             };
@@ -321,7 +334,7 @@ export function createChineseSelector(folium, getSettings, refresh, canonicalize
             if (isCurrent(job)) {
                 note(entry, errorReason(error));
                 record(job.report, 'search-error', { error: safeError(error) });
-                folium.log?.warn?.('[OpenCC] 字幕搜尋未完成', error);
+                folium.log?.warn?.('[OpenCC] 字幕搜尋未完成', safeError(error));
             }
         } finally {
             clearTimeout(deadline);
@@ -335,7 +348,7 @@ export function createChineseSelector(folium, getSettings, refresh, canonicalize
                 active = null;
                 notifyReport();
                 if (!stopped && focus === entry.key) folium.log?.info?.('[OpenCC] 字幕搜尋結束', {
-                    version: '1.1.6', song: entry.song.title, artist: entry.song.artist, duration: job.duration,
+                    version: MOD_VERSION, song: entry.song.title, artist: entry.song.artist, duration: job.duration,
                     originalLines: entry.base.length, selectedLines: entry.choice?.lines.length ?? entry.base.length,
                     candidatesRead: job.candidates.length, status: entry.status, sources: entry.choice?.sources ?? [],
                     coverage: entry.choice?.metrics.coverage ?? baseline.coverage, failedResults: entry.failures, reasons: entry.reasons,
@@ -346,9 +359,10 @@ export function createChineseSelector(folium, getSettings, refresh, canonicalize
     }
 
     function queue(entry, announce = false) {
+        const revision = entry.revision;
         queueMicrotask(() => {
-            if (!stopped && focus === entry.key && entries.get(entry.key) === entry) {
-                void run(entry, announce).catch((error) => folium.log?.warn?.('[OpenCC] 無法啟動字幕搜尋', error));
+            if (!stopped && focus === entry.key && entries.get(entry.key) === entry && revision === entry.revision) {
+                void run(entry, announce).catch((error) => folium.log?.warn?.('[OpenCC] 無法啟動字幕搜尋', safeError(error)));
             }
         });
     }
@@ -356,8 +370,7 @@ export function createChineseSelector(folium, getSettings, refresh, canonicalize
     function loaded(song, lines) {
         if (stopped) return;
         const key = songKey(song);
-        if (focus !== key) cancel();
-        focus = key;
+        setFocus(key);
         // lyrics.loaded carries transformed data; prefer the raw base captured by transform().
         const entry = entries.get(key) ?? getEntry(song, lines);
         if (!entry) return;
@@ -386,7 +399,7 @@ export function createChineseSelector(folium, getSettings, refresh, canonicalize
             message += '。品質評分只檢查完整度與格式，不代表語意審核。';
             if (metrics.coverage > 0) message += ' 若仍未顯示中文，請在歌詞樣式的「字幕」選擇「翻譯」或「兩者」。';
         }
-        if (entry) folium.log?.info?.('[OpenCC] 字幕診斷 v1.1.6', {
+        if (entry) folium.log?.info?.(`[OpenCC] 字幕診斷 v${MOD_VERSION}`, {
             song: entry.song.title, artist: entry.song.artist, duration: durationOf(entry.song), status: entry.status,
             original: analyzeLyrics(entry.base, durationOf(entry.song), canonicalize),
             selected: entry.choice?.metrics ?? null, strategy: entry.choice?.strategy ?? 'original', sequenceMatched: entry.choice?.sequenceMatched ?? false,
@@ -442,8 +455,7 @@ export function createChineseSelector(folium, getSettings, refresh, canonicalize
         loaded,
         songChanged(song) {
             const key = songKey(song);
-            if (focus !== key) cancel();
-            focus = key;
+            setFocus(key);
             const entry = entries.get(key);
             if (entry) queue(entry);
             notifyReport();
@@ -467,7 +479,6 @@ export function createChineseSelector(folium, getSettings, refresh, canonicalize
             if (!entry) return showStatus();
             cancel('manual-retry');
             entry.manualOriginal = false;
-            entry.forceSearch = true;
             entry.completed = 0;
             entry.revision++;
             if (!wanted(entry)) {
