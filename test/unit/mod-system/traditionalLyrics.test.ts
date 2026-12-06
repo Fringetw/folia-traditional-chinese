@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { unzipSync } from 'fflate';
 import activate from '../../../mods/opencc-traditional-lyrics/client.mjs';
 import { getConverter, transformLines } from '../../../mods/opencc-traditional-lyrics/converter.mjs';
@@ -191,6 +191,20 @@ describe('translation and language handling', () => {
         expect(result.translation).toBe('发现');
         expect(result.alternateTexts).toBe(source[0].alternateTexts);
     });
+    it.each(['ja', 'zh-Latn'])('preserves primary and harmony translations tagged %s', language => {
+        const translation = '日本国国家';
+        const alternateTexts = [
+            { role: 'translation', language, text: translation },
+            { role: 'translation', language: 'zh-CN', text: '发现' },
+        ];
+        const vocal = { text: 'Music', translation, alternateTexts };
+        const result = transformLines([line('Music', { translation, alternateTexts, backgroundVocals: [vocal] })])[0];
+        for (const part of [result, result.backgroundVocals[0]]) {
+            expect(part.translation).toBe(translation);
+            expect(part.alternateTexts[0]).toBe(alternateTexts[0]);
+            expect(part.alternateTexts[1].text).toBe('發現');
+        }
+    });
     it('converts harmony text, words and translations without losing IDs', () => {
         const vocal = { text: '头发', startTime: 1, endTime: 2, words: [word('头'), word('发')], agentId: 'v2', translation: '发现' };
         const result = transformLines([line('Music', { backgroundVocals: [vocal], id: 'L1', isChorus: true })])[0];
@@ -212,6 +226,16 @@ describe('translation and language handling', () => {
 });
 
 describe('Folium lifecycle with the real host rebuild and DTO validation', () => {
+    it('admits supported Folia releases without a host range override', () => {
+        const require = createRequire(path.join(hostDirectory(), 'package.json'));
+        const { satisfiesHostRange } = require('./electron/modSystem/manifest.cjs');
+        const manifest = JSON.parse(fs.readFileSync(new URL('../../../mods/opencc-traditional-lyrics/mod.json', import.meta.url), 'utf8'));
+        for (const version of ['0.7.22', '0.7.23', '0.7.25', '0.8.0', '0.8.1', require('./package.json').version]) {
+            expect(satisfiesHostRange(version, manifest.folia), version).toBe(true);
+        }
+        expect(satisfiesHostRange('0.7.21', manifest.folia)).toBe(false);
+        expect(satisfiesHostRange('0.9.0', manifest.folia)).toBe(false);
+    });
     it('reloads converter code when the host changes the entry fingerprint', async () => {
         const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'folia-opencc-reload-'));
         try {
@@ -278,6 +302,7 @@ describe('Folium lifecycle with the real host rebuild and DTO validation', () =>
         const require = createRequire(path.join(hostDirectory(), 'package.json'));
         const { createZipInstall } = require('./electron/modSystem/zipInstall.cjs');
         const projectRoot = fileURLToPath(new URL('../../../', import.meta.url));
+        const importInstalled = createRequire(import.meta.url)('./importInstalled.cjs');
         const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'folia-opencc-test-'));
         try {
             const build = spawnSync(process.execPath, [path.join(projectRoot, 'scripts/build.mjs')], { encoding: 'utf8' });
@@ -301,13 +326,15 @@ describe('Folium lifecycle with the real host rebuild and DTO validation', () =>
                 app: { getPath: () => temp }, isModSystemEnabled: () => true,
                 loadAll: () => [], emitLog: () => {}, serializeError: (error: Error) => error.message,
             });
-            expect(await installer.installModFromZip(zip)).toMatchObject({ ok: true, id: 'opencc-traditional-lyrics' });
-            expect(await installer.installModFromZip(zip)).toMatchObject({ ok: true, id: 'opencc-traditional-lyrics' });
+            for (const stage of ['install', 'replace']) {
+                const result = await installer.installModFromZip(zip);
+                expect(result, `${stage}: ${result.error ?? ''}`).toMatchObject({ ok: true, id: manifest.id });
+            }
             const installed = path.join(temp, 'mods/opencc-traditional-lyrics');
             expect(fs.existsSync(path.join(installed, 'vendor/opencc-cn2t-1.4.2.mjs'))).toBe(true);
-            const module = await import(/* @vite-ignore */ pathToFileURL(path.join(installed, 'converter.mjs')).href);
+            const module = await importInstalled(path.join(installed, 'converter.mjs'));
             expect(module.transformLines([line('头发')])[0].fullText).toBe('頭髮');
-            const entry = await import(/* @vite-ignore */ pathToFileURL(path.join(installed, 'client.mjs')).href);
+            const entry = await importInstalled(path.join(installed, 'client.mjs'));
             const h = host();
             const stop = entry.default(h.api);
             expect(h.current().lines[0].fullText).toBe('頭髮發現');

@@ -59,15 +59,14 @@ async function run() {
     if (stale.length) throw new Error(`Stale browser fixtures remain after an interrupted run. Move these to a backup before retrying: ${stale.join(', ')}`);
     const probe = await fs.readFile(fileURLToPath(new URL('./openccRecovery.probe.tsx', import.meta.url)), 'utf8');
     await fs.writeFile(probeTarget, probe.replaceAll('/test-results/opencc-browser/', `/${bridgeRelative}/`)
-        .replace("id: 'openccRecovery'", `id: '${probeName}'`)
-        .replace("version: '1.1.6'", `version: '${JSON.parse(modPackage).version}'`));
+        .replace("id: 'openccRecovery'", `id: '${probeName}'`));
     await fs.cp(source, path.join(bridge, 'mod'), { recursive: true });
     const fontRoot = process.env.OPENCC_TEST_FONT_ROOT;
     if (fontRoot) await fs.cp(fontRoot, path.join(bridge, 'fonts'), { recursive: true });
     await fs.writeFile(path.join(bridge, 'fonts.css'), fontRoot
         ? '@import url("./fonts/400.css");\n@import url("./fonts/700.css");\n' : '/* Use installed system fonts. */\n');
     stage('start-vite');
-    server = spawn(process.execPath, ['--import', fileURLToPath(new URL('./onlyLocalFetch.mjs', import.meta.url)),
+    server = spawn(process.execPath, ['--import', new URL('./onlyLocalFetch.mjs', import.meta.url).href,
         path.join(host, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
         cwd: host, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NO_PROXY: '127.0.0.1,localhost', no_proxy: '127.0.0.1,localhost' },
     });

@@ -11,6 +11,7 @@ import { parseLRC } from '@folia/utils/lyrics/parserCore';
 import { artistKey, searchQueries, titleForms, probeSong } from '../../../mods/opencc-traditional-lyrics/songMatch.mjs';
 import { beginReport, finishReport, record, safeText, safeError } from '../../../mods/opencc-traditional-lyrics/diagnostics.mjs';
 import { applyLyricsTransform, installLyricsTransformHook, lyricsForNoLyrics, rerunLyricsTransform } from '@folia/services/hostExtensionHooks';
+import manifest from '../../../mods/opencc-traditional-lyrics/mod.json';
 import acousticReport from '../../fixtures/acoustic-0.7.25-report.json';
 
 // Offline tests: real host DTO/rebuild/Omni boundary, deterministic provider responses; no user accounts.
@@ -97,7 +98,7 @@ describe('full search diagnostics', () => {
     it('records successful requests, comparisons, alignment and the applied choice without lyric bodies', async () => {
         const h = harness(); h.start(); await flush();
         const r = reportFrom(h);
-        expect(r).toMatchObject({ schemaVersion: 1, modVersion: '1.1.6', status: 'selected', trigger: 'automatic',
+        expect(r).toMatchObject({ schemaVersion: 1, modVersion: manifest.version, status: 'selected', trigger: 'automatic',
             selection: { strategy: 'merged', metrics: { coverage: 1 } } });
         expect(r.startedAt).toBeTruthy(); expect(r.finishedAt).toBeTruthy();
         expect(r.providers).toEqual([expect.objectContaining({ id: 'netease', included: true })]);
@@ -820,11 +821,17 @@ describe('automatic lookup, fallback and lifecycle', () => {
         expect(h.shown().lines[3].translation).toBe(translations[3]);
     });
     it('avoids unnecessary online requests for already complete Chinese subtitles', async () => {
+        vi.useFakeTimers();
         const h = harness({ lines: lyrics(4) }); h.start(); await flush();
         expect(h.api.omni.searchSongs).not.toHaveBeenCalled();
+        h.emit('lyrics.loaded', { song: target(), lines: toFoliumLines(h.shown().lines) });
         h.commands.get('retry-chinese').run(); await flush();
         expect(h.api.omni.searchSongs).toHaveBeenCalledTimes(1);
         expect(h.shown().lines[0].translation).toBe(translations[0]);
+        expect(reportFrom(h).trigger).toBe('manual-retry');
+        await vi.advanceTimersByTimeAsync(600001);
+        h.emit('lyrics.loaded', { song: target(), lines: toFoliumLines(h.shown().lines) }); await flush();
+        expect(h.api.omni.searchSongs).toHaveBeenCalledTimes(1);
     });
     it('does not loop after all sources fail and retries after cache expiry', async () => {
         vi.useFakeTimers(); const h = harness({ omni: { getLyrics: vi.fn().mockRejectedValue(new Error('offline')) } }); h.start(); await flush();
@@ -870,8 +877,27 @@ describe('automatic lookup, fallback and lifecycle', () => {
             { providerId: 'qq', configured: false, supports: { search: true, lyrics: true } },
             { providerId: 'other', configured: true, supports: { search: true, lyrics: false } },
             { providerId: 'netease', configured: true, supports: { search: true, lyrics: true } },
-        ], omni: { searchSongs: vi.fn(async () => ({ items: Array.from({ length: 8 }, (_, i) => candidate({ id: String(i), ref: 'song-' + i })) })) } });
+        ], omni: {
+            searchSongs: vi.fn(async () => ({ items: Array.from({ length: 8 }, (_, i) => candidate({ id: String(i), ref: 'song-' + i })) })),
+            getLyrics: vi.fn(async () => ({ lines: toFoliumLines(lyrics(1)) })),
+        } });
         h.start(); await flush(); expect(h.api.omni.searchSongs).toHaveBeenCalledTimes(1); expect(h.api.omni.getLyrics).toHaveBeenCalledTimes(2);
+    });
+    it('stops scheduling automatic requests once a donor reaches the maximum score', async () => {
+        vi.useFakeTimers();
+        const providers = ['netease', 'qq', 'third'].map(providerId => ({ providerId, configured: true, supports: { search: true, lyrics: true } }));
+        const h = harness({ providers, omni: { searchSongs: vi.fn(async (_query, { providerId }) => ({
+            items: [1, 2].map(id => candidate({ source: providerId, id: String(id), ref: providerId + id })),
+        })) } });
+        h.start(); await flush();
+        expect(reportFrom(h).selection.metrics.score).toBe(100);
+        expect(h.api.omni.searchSongs).toHaveBeenCalledTimes(2);
+        expect(h.api.omni.getLyrics).toHaveBeenCalledTimes(2);
+        await vi.advanceTimersByTimeAsync(600001);
+        h.emit('lyrics.loaded', { song: target(), lines: toFoliumLines(h.shown().lines) }); await flush();
+        expect(reportFrom(h).selection.metrics.score).toBe(100);
+        expect(h.api.omni.searchSongs).toHaveBeenCalledTimes(4);
+        expect(h.api.omni.getLyrics).toHaveBeenCalledTimes(4);
     });
     it('rejects wrong songs, instrumental answers, invalid timing and garbled translations', async () => {
         const h = harness({ empty: true, settings: { searchDepth: 'deep' }, omni: {

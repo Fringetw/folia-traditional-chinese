@@ -15,6 +15,7 @@ import { settingsSectionsRegistry } from '../../src/mods/folium/registries/setti
 import type { LyricData, Line, SongResult } from '../../src/types';
 import type { ProbeDefinition } from './definition';
 import '/test-results/opencc-browser/fonts.css';
+import manifest from '/test-results/opencc-browser/mod/mod.json';
 
 // Copied to an isolated external Folia checkout. Real API/events/setter/renderers; fixture provider replies.
 // These original sentences are synthetic, not lyrics extracted from the named songs.
@@ -104,7 +105,7 @@ function OpenccRecoveryProbe() {
             const pluginUrl = '/test-results/opencc-browser/mod/client.mjs';
             const { default: activate } = await import(/* @vite-ignore */ pluginUrl);
             if (!alive) return;
-            const api = createFoliumClientApi({ id: modId, permissions: [], experimental: [], embedOrigins: [], version: '1.1.6' } as never,
+            const api = createFoliumClientApi({ experimental: [], embedOrigins: [], ...manifest } as never,
                 { context: 'main', experimental: {}, stopped: () => stopped, onRelease: release => releases.push(release) });
             dispose = activate(api) ?? (() => {});
             (window as any).__openccProbe = {

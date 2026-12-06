@@ -5,12 +5,17 @@ import { root, readManifest } from './paths.mjs';
 
 // Reproducible source update archive, separate from the installable mod ZIP.
 const manifest = readManifest();
-const skip = new Set(['.git', 'node_modules', '.test-host', 'dist', 'test-results', 'coverage', '.vite', '.env', '.dev-credentials', '.DS_Store']);
+const sourceRoots = new Set([
+    '.github', '.gitignore', '.gitattributes', 'dev', 'docs', 'mods', 'scripts', 'test',
+    'CHANGELOG.md', 'CREDITS.md', 'DEVELOPMENT.md', 'LICENSE', 'README.md', 'package.json', 'package-lock.json',
+]);
+const skip = new Set(['node_modules', 'dist', 'test-results', 'coverage']);
 const files = {};
 const mtime = new Date(2020, 0, 1, 0, 0, 0);
 function collect(folder, relative = '') {
     for (const entry of fs.readdirSync(folder, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name, 'en'))) {
-        if (skip.has(entry.name) || entry.name.startsWith('.env.') || entry.name.endsWith('.log')) continue;
+        if (!relative && !sourceRoots.has(entry.name)) continue;
+        if ((relative && entry.name.startsWith('.')) || skip.has(entry.name) || entry.name.endsWith('.log')) continue;
         if (entry.isSymbolicLink()) throw new Error(`Source archive cannot include symlink: ${entry.name}`);
         const name = relative + entry.name;
         if (entry.isDirectory()) collect(path.join(folder, entry.name), name + '/');

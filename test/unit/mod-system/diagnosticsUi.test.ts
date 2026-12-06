@@ -87,7 +87,13 @@ describe('diagnostic report settings panel and exports', () => {
         const h = setup(); h.button('收合報告').click(); await flush();
         expect(h.ctx.settings.get().reportVisible).toBe(false); expect(h.output.hidden).toBe(true);
         expect(h.dom.window.getComputedStyle(h.output).display).toBe('none');
+        expect(h.output.value).toBe('');
+        const render = vi.spyOn(h.selector, 'reportText');
+        h.update('new search results');
+        expect(render).not.toHaveBeenCalled();
+        expect(h.output.value).toBe('');
         h.button('顯示報告').click(); await flush(); expect(h.output.hidden).toBe(false);
+        expect(h.output.value).toBe('new search results');
     });
     it('copies the complete text without reading the clipboard or changing the report', async () => {
         const h = setup(); const writeText = vi.fn(async () => {});
